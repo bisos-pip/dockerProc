@@ -156,6 +156,7 @@ service, no VM lifecycle. The six =bro_dockerfiles= leaves
 : ./dockerProc.spcs -i containerProc_imageBuild
 : ./dockerProc.spcs -i containerProc_instanceUp
 : ./dockerProc.spcs -i containerProc_exec_installRawBisos    # bxGenesis bootstrap inside container
+: ./dockerProc.spcs -i containerProc_exec_conveyFromDockerProc # only the channel (installRawBisos does it first)
 : ./dockerProc.spcs -i containerProc_instanceDown           # then instanceUp: new groups take effect
 : ./dockerProc.spcs -i containerProc_instanceUp
 : ./dockerProc.spcs -i containerProc_exec_sysCbmFullyMaterialize  # sysCbmManage.cs -i fullyMaterialize, as bystar
@@ -181,6 +182,12 @@ way whether the target is a container, a KVM guest, or raw metal. Its
 ordered pipeline of the verbs listed above:
 
 : rawBuildContainer.cs -i procContainer --freshDeb="13" --platformModel="sysd-priv" --steps='["delete", "up", "installRawBisos", "verifyUp"]'
+
+Before it, =containerProc_exec_installRawBisos= writes dockerProc's channel into the container:
+=~bystar/fromDockerProc/raw-bisos.fps= (=profile=, =engine=, =release=, =image=, =leaf=, as file-params),
+what dockerProc knows from the leaf's path. The raw build reads it (bisos.platform
+=platformBxo.cs -i conveyUpdate=) into the platform's =var/sysCharConveyInfo=. More =.fps= can be added
+under =fromDockerProc/=.
 
 The =installRawBisos.sh= script (baked into each image at =~/raw-bisos/=)
 refreshes =raw-bisos.sh= from =bxGenesis/start= via wget and invokes it

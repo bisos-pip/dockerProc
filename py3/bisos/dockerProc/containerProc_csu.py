@@ -17,6 +17,7 @@ csInfo['status']  = 'inDev'
 import typing
 import subprocess
 import pathlib
+import shlex
 import shutil
 
 from bisos import b
@@ -124,6 +125,43 @@ def _run(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess:
             f"'dockerProc-sbom.pcs -i sbom_apt_install' (docker) or "
             f"'podman-sbom.pcs -i sbom_apt_install' (podman)."
         ) from exc
+
+
+###############################################################################
+# fromDockerProc --- dockerProc's channel into the containers it creates.
+# What dockerProc knows from the leaf's path, written as file-params under
+# /home/bystar/fromDockerProc/ inside the container. raw-bisos.fps is read by
+# bisos.platform's platformBxo (conveyUpdate, run by the raw build), which conveys
+# the profile into the Platform-BXO's var/sysCharConveyInfo. More .fps can be added.
+###############################################################################
+
+FROM_DOCKERPROC = "/home/bystar/fromDockerProc"
+
+
+def _rawBisosFps(p: containerProc_seedInfo.ContainerParams) -> dict[str, str]:
+    """The file-params of fromDockerProc/raw-bisos.fps for this leaf."""
+    return collections.OrderedDict([
+        ('profile', p.profile.value),
+        ('engine', p.engine.value),
+        ('release', p.release),
+        ('image', p.imageName),
+        ('leaf', p.leafName),
+    ])
+
+
+def _conveyFromDockerProc(p: containerProc_seedInfo.ContainerParams) -> bool:
+    """Write fromDockerProc/raw-bisos.fps into the running container, as bystar."""
+    fpsBase = f"{FROM_DOCKERPROC}/raw-bisos.fps"
+    steps = []
+    for name, value in _rawBisosFps(p).items():
+        parDir = shlex.quote(f"{fpsBase}/{name}")
+        steps.append(f"mkdir -p {parDir} && printf '%s\\n' {shlex.quote(value)} > {parDir}/value"
+                     f" && printf 'leaf\\n' > {parDir}/_tree_")
+    result = _run(
+        [p.engine.value, 'exec', '-u', 'bystar', p.containerName, 'bash', '-c', " && ".join(steps)],
+        check=False,
+    )
+    return result.returncode == 0
 
 
 ###############################################################################
@@ -934,6 +972,9 @@ class containerProc_exec_installRawBisos(cs.Cmnd):
 
         p = _params()
         engine = p.engine.value
+        # First the channel: the raw build (platformBxo.cs -i conveyUpdate) reads the profile from it.
+        if not _conveyFromDockerProc(p):
+            return b_io.eh.badOutcome(cmndOutcome)
         # Run as bystar (not the image's default USER, which is root on sysd/privileged
         # leaves) so ~ resolves to /home/bystar. No -t: this is driven non-interactively
         # and 'exec -it' aborts with "the input device is not a TTY".
@@ -947,6 +988,38 @@ class containerProc_exec_installRawBisos(cs.Cmnd):
         return cmndOutcome.set(
             opError=b.op.OpError.Success,
             opResults="ran installRawBisos.sh",
+        )
+
+
+class containerProc_exec_conveyFromDockerProc(cs.Cmnd):
+    """Write ~/fromDockerProc/raw-bisos.fps into the running container.
+
+    The file-params profile, engine, release, image and leaf: what dockerProc knows from
+    the leaf's path. containerProc_exec_installRawBisos does this first; run it alone to
+    re-convey, e.g. into a container where Raw-BISOS was installed by hand.
+    """
+    cmndParamsMandatory = []
+    cmndParamsOptional = []
+    cmndArgsLen = {'Min': 0, 'Max': 0}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(
+        self,
+        rtInv: cs.RtInvoker,
+        cmndOutcome: b.op.Outcome,
+        argsList: typing.Optional[list[str]] = None,
+    ) -> b.op.Outcome:
+        """engine exec -u bystar <container> bash -c 'mkdir ... ~/fromDockerProc/raw-bisos.fps ...'."""
+        callParamsDict = {}
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
+            return b_io.eh.badOutcome(cmndOutcome)
+
+        p = _params()
+        if not _conveyFromDockerProc(p):
+            return b_io.eh.badOutcome(cmndOutcome)
+        return cmndOutcome.set(
+            opError=b.op.OpError.Success,
+            opResults=dict(_rawBisosFps(p)),
         )
 
 
@@ -1983,7 +2056,9 @@ def examples_csu() -> None:
 
     cs.examples.menuSection('Install (one-shot inside container)')
     cmnd('containerProc_exec_installRawBisos',
-         comment="# cd ~/raw-bisos && bash installRawBisos.sh")
+         comment="# conveyFromDockerProc, then cd ~/raw-bisos && bash installRawBisos.sh")
+    cmnd('containerProc_exec_conveyFromDockerProc',
+         comment="# ~/fromDockerProc/raw-bisos.fps: profile, engine, release, image, leaf")
     cmnd('containerProc_exec_sysCbmFullyMaterialize',
          comment="# cd ~/raw-bisos && bash sysCbmFullyMaterialize.sh (after down+up)")
 
@@ -2071,6 +2146,7 @@ def _examplesUnfiltered() -> None:
     cmnd('containerProc_instanceExec')
     cs.examples.execInsert("dockerProc.spcs -i containerProc_instanceExec -- uname -a")
     cmnd('containerProc_exec_installRawBisos')
+    cmnd('containerProc_exec_conveyFromDockerProc')
     cmnd('containerProc_exec_sysCbmFullyMaterialize')
     cmnd('containerProc_instanceDelete')
     cmnd('containerProc_instanceVncPassword', args="set")

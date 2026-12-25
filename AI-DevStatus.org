@@ -351,6 +351,10 @@ Driven by =bisos/raw/rebuild/rawBuildContainer.cs= (its AI-WorkPlan =<<container
 - =bisos/raw/rebuild= =AI-WorkPlan.org= =<<containerIdentity>>= (done) and =<<verifyUpFixes>>=
   (open, 2026-11-03): the =instancePs= / =exec_sysCbmFullyMaterialize= changes above, and the
   stale =vncserver@:1= check in =instanceVerify= / =instanceStatus= to fix here.
+- <2026-12-25> The fromDockerProc channel: =containerProc_exec_conveyFromDockerProc= (and first in
+  =containerProc_exec_installRawBisos=) writes =~bystar/fromDockerProc/raw-bisos.fps= into the container;
+  bisos.platform's =platformBxo= reads it. Not tested in a real container. Recorded in modelAndTerminology,
+  TODO 2.2: /bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/AI-WorkPlan.org
 
 # Local Variables:
 # eval: (setq-local toc-org-max-depth 4)
