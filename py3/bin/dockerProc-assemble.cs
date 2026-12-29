@@ -86,6 +86,8 @@ import shutil
 import subprocess
 
 from bisos.dockerProc import dockerProcCbsInfo
+from bisos.capability import cba_groups
+from bisos.banna import platformAccts
 
 """ #+begin_org
 *  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CsFrmWrk   [[elisp:(outline-show-subtree+toggle)][||]] ~csuList emacs-list Specifications~  [[elisp:(blee:org:code-block/above-run)][ /Eval Below/ ]] [[elisp:(org-cycle)][| ]]
@@ -168,10 +170,12 @@ class examples(cs.Cmnd):
         cs.examples.menuChapter('=Verification=')
         cmnd('toolchainCheck', comment=" # the programs of dockerProcCbs-sbom.pcs, and docker's plugins")
         cmnd('unitsCheck', comment=" # the pkgd units enabled and active")
-        cmnd('fullVerify', comment=" # toolchainCheck, unitsCheck, dockerd answers, podman rootless")
+        cmnd('groupsCheck', comment=" # bisos and bystar in the docker group (/etc/group)")
+        cmnd('fullVerify', comment=" # toolchainCheck, unitsCheck, groupsCheck, dockerd answers, podman rootless")
         literal("hostPodmanVerify.sh  # this host's readiness for rootless-sysd containers")
         cs.examples.menuChapter('=Full Update=')
-        cmnd('fullUpdate', comment=" # toolchainCheck (cbs_materialize runs it before the units)")
+        cmnd('groupsUpdate', comment=" # add bisos and bystar to the docker group (sudo gpasswd -a)")
+        cmnd('fullUpdate', comment=" # groupsUpdate, toolchainCheck (cbs_materialize runs it before the units)")
 
         return(cmndOutcome)
 
@@ -196,10 +200,64 @@ class fullUpdate(cs.Cmnd):
             return failed(cmndOutcome)
 ####+END:
         if self.cmndDocStr(f""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  toolchainCheck: the programs are verified; the units come after (cbs_materialize).
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  groupsUpdate, then toolchainCheck: the platform accounts get the docker
+group and the programs are verified; the units come after (cbs_materialize).
         #+end_org """): return(cmndOutcome)
 
-        return toolchainCheck().pyCmnd(cmndOutcome=cmndOutcome)
+        return _verdict(cmndOutcome, _groupsAdd() + _toolchainProblems())
+
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "groupsUpdate" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<groupsUpdate>>  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
+#+end_org """
+class groupsUpdate(cs.Cmnd):
+    cmndParamsMandatory = [ ]
+    cmndParamsOptional = [ ]
+    cmndArgsLen = {'Min': 0, 'Max': 0,}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(self,
+             rtInv: cs.RtInvoker,
+             cmndOutcome: b.op.Outcome,
+    ) -> b.op.Outcome:
+
+        failed = b_io.eh.badOutcome
+        callParamsDict = {}
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
+            return failed(cmndOutcome)
+####+END:
+        if self.cmndDocStr(""" #+begin_org
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Add the platform accounts (bisos.banna platformAccts) to dockerProcCbsInfo.groups.
+Idempotent. A new member has the group in its next login, not in its processes already running.
+        #+end_org """): return(cmndOutcome)
+
+        return _verdict(cmndOutcome, _groupsAdd())
+
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "groupsCheck" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<groupsCheck>>  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
+#+end_org """
+class groupsCheck(cs.Cmnd):
+    cmndParamsMandatory = [ ]
+    cmndParamsOptional = [ ]
+    cmndArgsLen = {'Min': 0, 'Max': 0,}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(self,
+             rtInv: cs.RtInvoker,
+             cmndOutcome: b.op.Outcome,
+    ) -> b.op.Outcome:
+
+        failed = b_io.eh.badOutcome
+        callParamsDict = {}
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
+            return failed(cmndOutcome)
+####+END:
+        if self.cmndDocStr(""" #+begin_org
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Read-only: the platform accounts are members of dockerProcCbsInfo.groups, by /etc/group.
+        #+end_org """): return(cmndOutcome)
+
+        return _verdict(cmndOutcome, _groupsProblems())
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "toolchainCheck" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
 """ #+begin_org
@@ -274,10 +332,10 @@ class fullVerify(cs.Cmnd):
             return failed(cmndOutcome)
 ####+END:
         if self.cmndDocStr(""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  The programs, the units, dockerd answering, and podman running rootless.
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  The programs, the units, the groups, dockerd answering, and podman running rootless.
         #+end_org """): return(cmndOutcome)
 
-        return _verdict(cmndOutcome, _toolchainProblems() + _unitsProblems() + _enginesProblems())
+        return _verdict(cmndOutcome, _toolchainProblems() + _unitsProblems() + _groupsProblems() + _enginesProblems())
 
 
 ####+BEGIN: bx:cs:py3:section :title "Support Functions"
@@ -319,6 +377,14 @@ def _unitsProblems() -> list[str]:
         if enabled != "enabled" or active != "active":
             problems.append(unit)
     return problems
+
+
+def _groupsAdd() -> list[str]:
+    return cba_groups.groupsAdd(dockerProcCbsInfo.groups, platformAccts.capabilityGroupsAccts())
+
+
+def _groupsProblems() -> list[str]:
+    return cba_groups.groupsCheck(dockerProcCbsInfo.groups, platformAccts.capabilityGroupsAccts())
 
 
 def _enginesProblems() -> list[str]:

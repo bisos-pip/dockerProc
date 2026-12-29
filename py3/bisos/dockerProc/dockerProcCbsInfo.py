@@ -42,14 +42,19 @@
 ** platformModels: bisos.platform's PlatformModel patterns; never in a container (docker in docker is
    dockerProc's images' business, not a capability of the platform).
 ** pkgdUnits: the units come with docker-ce and containerd.io; the CBS enables and starts them. Podman is
-   daemonless: no unit. The user is not put in the docker group (it is root-equivalent): docker is used
-   with sudo, podman rootless.
+   daemonless: no unit.
+** groups: added by dockerProc-assemble.cs to the platform accounts that get a capability's groups
+   (bisos.banna platformAccts: bisos, bystar), through bisos.capability cba_groups (Mohsen, 2026-12-29). The
+   docker group is root-equivalent; it lets bisos build the base images (containerImages) without sudo.
 ** Pure Python: no imports.
 #+end_org """
 
 platformModels = ["pure", "host.*", "guest.*"]
 
 pkgdUnits = ["containerd.service", "docker.socket", "docker.service"]
+
+# Created by docker-ce; for bisos.banna platformAccts.capabilityGroupsAccts()
+groups = ["docker"]
 
 # (program, the apt package that provides it)
 programs = [

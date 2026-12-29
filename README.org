@@ -366,6 +366,7 @@ then read the figure.
   - [[#host-readiness-check-podmanhostverifycs][Host Readiness Check: =podmanHostVerify.cs=]]
   - [[#docker--podman-installation-via--sbompcs-files][Docker / Podman Installation via =-sbom.pcs= Files]]
   - [[#as-a-capability-of-the-platform-dockerproc-cbspcs][As a Capability of the Platform: =dockerProc-cbs.pcs=]]
+  - [[#the-base-images-as-a-capability-containerimages-cbspcs][The Base Images as a Capability: =containerImages-cbs.pcs=]]
   - [[#cheat-sheet-dockercmndscs--podmancmndscs][Cheat Sheet: =dockerCmnds.cs= / =podmanCmnds.cs=]]
 - [[#key-files][Key Files]]
 - [[#documentation-and-blee-panels][Documentation and Blee-Panels]]
@@ -773,7 +774,33 @@ cd /bisos/platform/sys/cbm/platform/virt/sysd/dockerProc
   units (their files come with the packages): =containerd.service=, =docker.socket=, =docker.service=.
 - =dockerProc-assemble.cs -i fullVerify= (the leaf's =verifySpec=): the programs, the units, =sudo docker
   info=, and podman rootless; its last line is =dockerProc verify: ok|fail=.
-- The user is not put in the =docker= group (it is root-equivalent): docker with sudo, podman rootless.
+- The platform accounts (bisos.banna =platformAccts=: bisos, bystar) are put in the =docker= group, which is
+  root-equivalent, by =dockerProc-assemble.cs -i groupsUpdate= (in =fullUpdate=); =fullVerify= checks them.
+  It takes effect in each account's next login. Podman runs rootless.
+
+** The Base Images as a Capability: =containerImages-cbs.pcs=
+
+The BISOS base container images of bro_dockerfiles are a second capability of the platform, built after
+dockerProc has made it an enclosure: the CBM leaf =sys/cbm/platform/virt/induct/containerImages= of
+bro_rawBisos (machinery =induct=: no units), walked after =virt/sysd=, gate =available=. With it
+materialized, =rawBuildContainer.cs= finds its images in place.
+
+#+begin_src bash
+cd /bisos/platform/sys/cbm/platform/virt/induct/containerImages   # as bisos
+./cbmProc.spcs -i cbm_enable && ./cbmProc.spcs -i cbm_materialize   # then: -i cbm_verify
+#+end_src
+
+- =containerImages-cbs.pcs= has no sbom and qualifies on dockerProc's PlatformModels.
+- =containerImages-assemble.cs -i fullUpdate= = =imagesBuild=: =requirementsCheck= (run as =bisos=, the
+  builder: rootless podman keeps its images in the builder's store; docker and podman usable; cgroup v2;
+  free space in each engine's store; bro_dockerfiles' =debian/<release>=), else refuses; then one walk per
+  release, =( cd debian/13 && ./ftoBranchProc.spcs -i fto_prepare )=, with the layer cache; then
+  =imagesCheck=.
+- =imagesRebuild=: the same walks with =--noCache=true=, by hand, for fresh apt layers.
+- =imagesCheck=: every primary image leaf (not a =<primary>-<N>= one; a leaf gated =disabled= is skipped)
+  has its image, newer than its base. =fullVerify= (the leaf's =verifySpec=) is =requirementsCheck= and
+  =imagesCheck=; its last line is =containerImages verify: ok|fail=.
+- The facts (builder, releases, stores and their minimum free GiB) are in =containerImagesInfo.py=.
 
 ** Cheat Sheet: =dockerCmnds.cs= / =podmanCmnds.cs=
 

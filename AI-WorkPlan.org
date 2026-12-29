@@ -1315,6 +1315,45 @@ planted after =dockerProc= (bisos-pip/kvm AI-WorkPlan.org 2.1).
 On a kvm guest and on a bare box: =cbm_enable=, =cbm_materialize=, =cbm_verify= at the leaf; =platformBxo.cs -i
 platformModel= (guest.kvm, pure or host.kvm); =hostPodmanVerify.sh=.
 ----- AI Results: ------
+** TODO [#A] <<12.3>> containerImages: the base images as a capability, =platform/virt/induct/containerImages= :aiAndMe:
+SCHEDULED: <2026-12-29 Tue>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:REPO: this, bxObjects/bro_rawBisos, bisos-pip/kvm, bxGenesis/start
+:FOUND: <2026-12-29 Tue>
+:END:
+After 12.2's first tests on a box: a CBM leaf that in effect runs
+=( cd /bisos/git/bxRepos/bxObjects/bro_dockerfiles/debian/13 && ./ftoBranchProc.spcs -i fto_prepare --noCache=true )=,
+so that rawBuildContainer.cs becomes usable. The builder is the =bisos= user. kvm's images (=kvmImages=) only a
+placeholder: vagrant and packer need their own decisions.
+----- AI Results: ------
+<2026-12-29 Tue> Done (from a bisos-pip/av session), as discussed with Mohsen:
+- this repo: =bisos/dockerProc/containerImagesInfo.py= (platformModels of dockerProc, builder =bisos=, bro_dockerfiles,
+  =debReleases= ["13"], the image stores with minimum free GiB: docker =/var/lib/docker= 20, podman
+  =~/.local/share/containers= 10, estimates); =bin/containerImages-cbs.pcs= (induct, no sbom); =bin/containerImages-assemble.cs=
+  (=requirementsCheck=, =imagesCheck=, =fullVerify=, =fullUpdate= = =imagesBuild= with the layer cache, =imagesRebuild=
+  with =--noCache=true=; last line =containerImages verify: ok|fail=). The walk does not report a failed build, so
+  the verdict is =imagesCheck='s (containerProc's =_imageStaleness=: built, newer than its base). README.org section.
+- Not the =--noCache=true= of the request on every materialize: cbs_materialize builds with the cache (idempotent,
+  quick when nothing changed); =imagesRebuild= is the uncached build (cbs_reMaterialize only re-runs materialize).
+- bxObjects/bro_rawBisos: =platform/virt/induct/ftoBranchProc.spcs=, the leaf =induct/containerImages/= (absolute
+  =cbsSpec= and =verifySpec=, gate =available=), =induct/kvmImages/README.org= (placeholder, no =cbmProc.spcs=);
+  =platform/virt='s =branchesOrdered= is =sysd=, then =induct=; =platform/README.org=.
+- bisos-pip/kvm: AI-WorkPlan.org Stage 3 (kvmImages) placeholder. bxGenesis/start: the catalog row.
+Tested here (a docker container): the assemble's menu; =fullVerify= (8 problems: not bisos, in a container, cgroup
+v1, no docker, no podman, and the three primary images not checked; =bisos_deb13-sysd-2= skipped as secondary);
+=imagesBuild= refuses before any walk; =cbs_materialize=: CapabilityDisqualified. At the leaf: =cbm_control=
+(available), =cbm_materialize= (skipped by the gate), =cbm_verify= (skip); =fto_forwardToLeaves= from =virt/=
+visits =sysd= then =induct=; kvmImages is passed by.
+Not done: a build on a box (12.4); a release (then the leaf's bootstrap and basename =cbsSpec=); rawBuildContainer.cs
+does not yet check =containerImages verify= before =procContainer=.
+Later the same day: =sysCbmManage.cs= walks =platform/= (last; bisos-pip/cmdb AI-WorkPlan.org 3.2), and the
+=platform/= branch files gain =leavesOrdered = []= (each leaf was visited twice). bisos.dockerProc 0.22 (Mohsen's
+release) predates containerImages.
+** TODO [#A] <<12.4>> Materialize containerImages on a box :me:
+After 12.2 on the same box, as =bisos=: =cbm_enable=, =cbm_materialize=, =cbm_verify= at
+=platform/virt/induct/containerImages=; then =rawBuildContainer.cs=. Tune =containerImagesInfo.imageStores='s minimums.
+----- AI Results: ------
 ** -
 
 

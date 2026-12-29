@@ -32,10 +32,21 @@ records the =/dev/shm= resize to 2G (=dev-shm-resize.service=) added to the priv
 sysd leaves so Chrome/Chromium run. Next Claude: consult and update it alongside these files.
 
 * Current State
+- 2026-12-29, later (from a bisos-pip/av session; not released): the platform accounts (bisos.banna
+  =platformAccts=: bisos, bystar) are put in the =docker= group by =dockerProc-assemble.cs= (=groupsUpdate=,
+  in =fullUpdate=; =groupsCheck= in =fullVerify=), through bisos.capability =cba_groups=. Replaces "the user is
+  not put in the docker group" (Mohsen). bisos-pip/capability AI-WorkPlan.org 6.1.
 - 2026-12-29 (from a bisos-pip/av session; not released): dockerProc is a capability of the platform ---
   =dockerProc-cbs.pcs= (systemd, pkgd units), =dockerProcCbs-sbom.pcs=, =dockerProc-assemble.cs=,
   =bisos/dockerProc/dockerProcCbsInfo.py=; the leaf =platform/virt/sysd/dockerProc= in bro_rawBisos. Qualified on
   the PlatformModels pure, host.*, guest.*. AI-WorkPlan.org Stage 12 (12.1 done here, 12.2: a box and a guest).
+- 2026-12-29, later: Mohsen tested dockerProc (and kvm) minimally on a box: they worked. containerImages, the
+  BISOS base images of bro_dockerfiles as a second capability: =containerImages-cbs.pcs= (induct, no sbom),
+  =containerImages-assemble.cs= (=fullUpdate= = =imagesBuild=: the fto_prepare walk of =debian/13=, with the layer
+  cache, as the builder =bisos=; =imagesRebuild= without it; =fullVerify=), =containerImagesInfo.py=; the leaf
+  =platform/virt/induct/containerImages=. 12.3 done here; 12.4: build on a box.
+  Gates in bro_rawBisos (Mohsen): dockerProc =enabled= (the regression tree tests everything); containerImages
+  stays =available=: the full walk runs as =bystar=, it builds as =bisos= (to revisit).
 
 As of 2026-10-27. Stages 1--3, 8 (except the VM test 8.4), 9 (except 9.7) and 10 are implemented;
 Stage 7 (=/shuttle/share=) is designed only; Stage 11 (one-walk RawBisos-Reconstruction) is a
@@ -251,6 +262,9 @@ Driven by =bisos/raw/rebuild/rawBuildContainer.cs= (its AI-WorkPlan =<<container
 
 * Key Design Decisions
 
+- *containerImages* (2026-12-29, Mohsen): the images are built by the =bisos= user (rootless podman's are in
+  its own store); its own leaf under =platform/virt/induct/= after =virt/sysd/dockerProc=; materialize builds
+  with the layer cache, =imagesRebuild= without it. Its kvm sibling =kvmImages= is a placeholder (vagrant, packer).
 - *Package name =bisos.dockerProc=, internal prefix =containerProc_=* — external name
   reflects dominant toolchain; internal modules signal engine-agnostic abstraction.
 
