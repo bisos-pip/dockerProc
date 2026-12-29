@@ -1,0 +1,95 @@
+#!/usr/bin/env python
+
+""" #+begin_org
+* Panel::  [[file:./py3/panels/bisos.dockerProc/_nodeBase_/fullUsagePanel-en.org]]
+* Overview and Relevant Pointers
+dockerProcCbs-sbom.pcs: the sbom of dockerProc-cbs.pcs. It installs nothing of its own; its sbomsList
+runs dockerProc-sbom.pcs (Docker) and then podman-sbom.pcs (Podman, rootless): the two coexist.
+It exists because a CBS names one sbom (cba_seed.setup(sbom=...) takes a single string),
+while each engine's sbom can still be run alone.
+Retire it if cba_seed ever accepts a list of sboms (recorded in AI-Outputs.org).
+#+end_org """
+
+import pathlib
+
+from bisos import b
+from bisos.b import cs
+from bisos.b import b_io
+
+from bisos.sbom import pkgsSeed  # pkgsSeed.plantWithWhich("seedSbom.cs")
+
+sbom = pkgsSeed.sbomSpec
+
+# A sub-sbom is run as `<name> -i sbom_fullUpdate` by bare shell command. Naming it by the path of
+# the directory this file is in does not depend on the package being installed or on PATH.
+_binDir = pathlib.Path(__file__).resolve().parent
+
+# Neither needs the other; Docker first (its apt repository), then Podman.
+sbomsList = [
+    sbom(str(_binDir / "dockerProc-sbom.pcs")),
+    sbom(str(_binDir / "podman-sbom.pcs")),
+]
+
+pkgsSeed.setup(
+    sbomsList=sbomsList,
+)
+
+
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "readme" :extent "verify" :comment "Describe" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<readme>>  *Describe*  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
+#+end_org """
+class readme(cs.Cmnd):
+    cmndParamsMandatory = [ ]
+    cmndParamsOptional = [ ]
+    cmndArgsLen = {'Min': 0, 'Max': 0,}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(self,
+             rtInv: cs.RtInvoker,
+             cmndOutcome: b.op.Outcome,
+    ) -> b.op.Outcome:
+        """Describe"""
+        failed = b_io.eh.badOutcome
+        callParamsDict = {}
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
+            return failed(cmndOutcome)
+####+END:
+        descriptionStr = """\
+** Scope: the sbom of dockerProc-cbs.pcs -- Docker and Podman together. Part of bisos.dockerProc.
+
+** What this installs: nothing of its own. Through sbomsList, in order:
+  1) dockerProc-sbom.pcs   Docker: Docker's apt repository, docker-ce, containerd.io, buildx, compose.
+  2) podman-sbom.pcs       Podman: crun, uidmap, fuse-overlayfs, slirp4netns, passt; the rootless setup.
+
+** Why a separate file: a CBS names one sbom, and neither engine's sbom pulls in the other, so that
+   either can still be run alone:
+       dockerProc-sbom.pcs -i sbom_fullUpdate    # Docker only
+       podman-sbom.pcs -i sbom_fullUpdate        # Podman only
+
+       dockerProcCbs-sbom.pcs -i sbom_fullUpdate # both; what dockerProc-cbs.pcs runs\
+"""
+        print(descriptionStr)
+
+        return cmndOutcome.set(
+            opError=b.op.OpError.Success,
+            opResults=None,
+        )
+
+
+def examples_csu() -> b.op.Outcome:
+    """Common Usage Examples for this Command-Service Unit"""
+
+    cmnd = cs.examples.cmndEnter
+    literal = cs.examples.execInsert
+
+    cmndOutcome = b.op.Outcome()
+
+    cs.examples.menuChapter('*dockerProc CBS -- sbom Examples*')
+    cmnd('readme', comment=" # An overview short description")
+
+    cs.examples.menuChapter('*Installation*')
+    literal("dockerProcCbs-sbom.pcs -i sbom_fullUpdate")
+
+    cs.examples.menuChapter('*End-Of dockerProc CBS -- sbom Examples*')
+    return cmndOutcome

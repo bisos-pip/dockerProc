@@ -1248,6 +1248,76 @@ Design, then implement (user decision 2026-10-27: (b) as a TODO, README document
 ** -
 
 
+* Stage 12: dockerProc as a Capability of the Platform --- =platform/virt/sysd/dockerProc=
+
+Goal: Docker and Podman (they coexist) materialized on a platform as one capability, through the CBM tree,
+on a box or a guest and never in a container. Decided with Mohsen, 2026-12-29:
+- The CBM tree is =sys/cbm/<realm>[/<subRealm>...]/<machinery>/<name>=: the machinery groups what is in
+  use (=induct= means no units; =sysd= runs units; =hereWeb=, =hereMail=, =rpyc=). The leaf is
+  =platform/virt/sysd/dockerProc= (bro_rawBisos); =kvm= will be its sibling (bisos.kvm, Mohsen's package).
+- One detector of the PlatformModel (bisos.platform): exactly one closed-enum value or an error, dotted
+  (=pure=, =host.kvm=, =guest.kvm=, =container.docker.sysd=, ...), lowercase; decisions match glob
+  patterns. Host is detected (=/dev/kvm= and libvirtd installed); container profiles are only =sysd= or
+  =confined= (privileged is beyond what the decisions need). The registered enum =Models= is renamed
+  =ModelTag=.
+- Units that come with packages are *pkgd* (prePackaged): =cba_sysd_seed= is extended for them.
+- Build as much as possible here (a docker container) without full testing; full use on other platforms.
+
+* Stage 12 TODOs
+
+** +
+** TODO [#A] <<12.1>> The CBS, its assemble and bundle sbom, the leaf, and the framework pieces :aiAndMe:
+SCHEDULED: <2026-12-29 Tue>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:REPO: this, bisos-pip/capability, bisos-pip/platform, bxObjects/bro_rawBisos, blee-binders/bisos-core, bxGenesis/start
+:FOUND: <2026-12-29 Tue>
+:END:
+----- AI Results: ------
+<2026-12-29 Tue> Done (from a bisos-pip/av session), as decided above:
+- bisos-pip/platform: =platformModels.py= --- =Models= renamed =ModelTag= (=Models= stays an alias: bisos.cntnr
+  and bisos.siteRegistrars still say it), new enum =PlatformModel= (pure, host.kvm, guest.kvm|qemu|vmware|oracle,
+  container.docker|podman.sysd|confined). =platformBxo.py=: =platformModelDetect()= (container first, then vm, then
+  host.kvm or pure; anything else a ValueError), =modelMatches(model, patterns)=, =modelTagOf(model)=; =detect()= and
+  =conveyUpdate= convey =platformModel=; =charReport= checks it, and WARNs when a registered ModelTag disagrees; new
+  Cmnd =platformModel=. =platformCharName.py= re-exports the three.
+- bisos-pip/capability: =cbaMaterializer= reads sub-realms (=<bxo>:<realm>[/<subRealm>...]/<machinery>=,
+  =subRealmsOf=; two-level branches unchanged); new =cbaPlatformModel.py= (=qualify(patterns)=);
+  =cba_seed.setup(platformModels=[...])=, checked by =cbs_materialize= before the sbom (CapabilityDisqualified);
+  =cba_sysd_seed.sysdUnitPkgd(name)= and =SysdUnit.pkgd=; =sysdUnitsProc= shows / enables and starts a pkgd unit
+  with systemctl. =tests/verify.sh= gains 11 checks.
+- this repo: =bisos/dockerProc/dockerProcCbsInfo.py= (the facts: platformModels, pkgdUnits, programs, docker's
+  plugins); =bin/dockerProc-cbs.pcs= (systemd, pkgd containerd.service, docker.socket, docker.service);
+  =bin/dockerProcCbs-sbom.pcs= (dockerProc-sbom.pcs, then podman-sbom.pcs); =bin/dockerProc-assemble.cs=
+  (=fullUpdate= -> =toolchainCheck=; =unitsCheck=; =fullVerify=, also =sudo -n docker info= and podman rootless;
+  last line =dockerProc verify: ok|fail=). podman-sbom.pcs is unchanged: its per-user steps already run without
+  sudo. The user is not put in the docker group.
+- bxObjects/bro_rawBisos: =platform/ftoBranchProc.spcs=, =platform/virt/ftoBranchProc.spcs=,
+  =platform/virt/sysd/ftoBranchProc.spcs= (kvm commented in), the leaf =platform/virt/sysd/dockerProc/=
+  (absolute =cbsSpec= and =verifySpec=; gate =available=), =platform/README.org=.
+- blee-binders/bisos-core modelAndTerminology panel: CBM-Tree (sub-realms, machinery, pkgd), PlatformModel,
+  ModelTag; its 2.2 Results. bxGenesis/start =rawBisosCBMs/README.org=: the =platform/virt/sysd= table.
+Tested here (a docker container, PlatformModel =container.docker.sysd=): the detector on every branch (given
+values), =platformBxo.cs -i platformModel=, =conveyUpdate= then =charReport= (11 PASS, 1 WARN: the profile
+guessed, as before); capability =verify.sh= 88 PASS; =dockerProc-cbs.pcs= menu (the three units);
+=dockerProc-assemble.cs -i fullVerify= (16 problems: nothing installed, as expected); =cbs_materialize=
+directly and from the leaf (=cbm_enable=, =cbm_materialize= with =--materializer=bro_rawBisosPlatform:platform/
+virt/sysd=, then =cbm_available= again): CapabilityDisqualified before the sbom, nothing installed; the leaf's
+=cbm_status= still says =ran: cbs_materialize ok= (g_csMain's exit code, bisos.b Stage 4). =fto_treeList= from
+=platform/= lists the leaf; =cbm_verify= skips (gate available).
+Not done: a materialization on a box or a guest (12.2); a release of capability, platform, dockerProc (then the
+leaf's bootstrap and basename =cbsSpec=; until then the clones must be installed with =pypiProc.sh=, which also
+puts the new scripts in =setup.py=); siteRegistrars and cntnr still say =Models=; facter's fact and NetBox's
+=bisos_platform_model= field; =sysCbmManage.cs= does not walk =platform/= yet.
+Later the same day: kvm is no longer commented out in =platform/virt/sysd='s =branchesOrdered=: its leaf was
+planted after =dockerProc= (bisos-pip/kvm AI-WorkPlan.org 2.1).
+** TODO [#A] <<12.2>> Materialize on a guest and on a box :me:
+On a kvm guest and on a bare box: =cbm_enable=, =cbm_materialize=, =cbm_verify= at the leaf; =platformBxo.cs -i
+platformModel= (guest.kvm, pure or host.kvm); =hostPodmanVerify.sh=.
+----- AI Results: ------
+** -
+
+
 # Local Variables:
 # eval: (setq-local toc-org-max-depth 4)
 # eval: (setq-local org-log-done 'time)

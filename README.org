@@ -343,6 +343,7 @@ then read the figure.
 - [[#related-pieces-----where-this-fits][Related Pieces --- Where This Fits]]
   - [[#two-ways-to-drive-more-than-one-leaf][Two Ways to Drive More Than One Leaf]]
 - [[#use-cases][Use Cases]]
+  - [[#rawbisos-reconstruction-----bisoss-equivalent-of-the-common-cicd-pipeline][RawBisos-Reconstruction --- BISOS's Equivalent of the Common CI/CD Pipeline]]
   - [[#reproducible-xfce-desktops-on-debian-12-and-13][Reproducible XFCE Desktops on Debian 12 and 13]]
   - [[#choosing-among-three-initisolation-profiles-for-the-same-image][Choosing Among Three Init/Isolation Profiles for the Same Image]]
   - [[#multi-tenant-n-engineers-on-one-powerful-vm][Multi-Tenant: N Engineers on One Powerful VM]]
@@ -361,8 +362,10 @@ then read the figure.
 - [[#usage][Usage]]
   - [[#planting-a-spcs-file-in-a-leaf-directory][Planting a =.spcs= File in a Leaf Directory]]
   - [[#the-seed-commands-image-instance-verifystatus-combined][The Seed Commands: image, instance, verify+status, combined]]
+  - [[#walks-the-fto_-lifecycle-verbs-from-bisosfileobj-gate-staleness][Walks: the =fto_= Lifecycle Verbs (from =bisos.fileObj=), Gate, Staleness]]
   - [[#host-readiness-check-podmanhostverifycs][Host Readiness Check: =podmanHostVerify.cs=]]
   - [[#docker--podman-installation-via--sbompcs-files][Docker / Podman Installation via =-sbom.pcs= Files]]
+  - [[#as-a-capability-of-the-platform-dockerproc-cbspcs][As a Capability of the Platform: =dockerProc-cbs.pcs=]]
   - [[#cheat-sheet-dockercmndscs--podmancmndscs][Cheat Sheet: =dockerCmnds.cs= / =podmanCmnds.cs=]]
 - [[#key-files][Key Files]]
 - [[#documentation-and-blee-panels][Documentation and Blee-Panels]]
@@ -752,6 +755,26 @@ podman-sbom.pcs    -i sbom_apt_install    # installs podman + rootless deps
 The docker sbom adds Docker's official apt repository first (mirrors what
 =dockerInstall.sh= used to do); the podman sbom uses Debian's own packages.
 
+** As a Capability of the Platform: =dockerProc-cbs.pcs=
+
+Docker and Podman coexist, so the capability installs both. Its CBS is planted as the CBM leaf
+=sys/cbm/platform/virt/sysd/dockerProc= of bro_rawBisos (realm =platform=, sub-realm =virt=, machinery
+=sysd=), gate =available=:
+
+#+begin_src bash
+cd /bisos/platform/sys/cbm/platform/virt/sysd/dockerProc
+./cbmProc.spcs -i cbm_enable && ./cbmProc.spcs -i cbm_materialize   # then: -i cbm_verify
+#+end_src
+
+- =dockerProc-cbs.pcs= qualifies on the detected PlatformModel (bisos.platform): =pure=, =host.*=,
+  =guest.*=. In a container it reports CapabilityDisqualified before anything is installed.
+- =dockerProcCbs-sbom.pcs= runs =dockerProc-sbom.pcs=, then =podman-sbom.pcs=.
+- =dockerProc-assemble.cs -i fullUpdate= checks the programs; then the CBS enables and starts the pkgd
+  units (their files come with the packages): =containerd.service=, =docker.socket=, =docker.service=.
+- =dockerProc-assemble.cs -i fullVerify= (the leaf's =verifySpec=): the programs, the units, =sudo docker
+  info=, and podman rootless; its last line is =dockerProc verify: ok|fail=.
+- The user is not put in the =docker= group (it is root-equivalent): docker with sudo, podman rootless.
+
 ** Cheat Sheet: =dockerCmnds.cs= / =podmanCmnds.cs=
 
 For direct docker / podman command references (not routed through the
@@ -778,6 +801,8 @@ An overview of the relevant files of the bisos.dockerProc package:
 - =py3/bin/podmanProc.spcs= --- Spread Planted CS for rootless-sysd leaves.
 - =py3/bin/podmanHostVerify.cs= --- host readiness check for rootless-sysd.
 - =py3/bin/dockerProc-sbom.pcs= / =py3/bin/podman-sbom.pcs= --- engine install via [[https://github.com/bisos-pip/sbom][bisos.sbom]].
+- =py3/bin/dockerProc-cbs.pcs=, =dockerProcCbs-sbom.pcs=, =dockerProc-assemble.cs= --- the capability (CBS,
+  its bundle sbom, its assemble); =py3/bisos/dockerProc/dockerProcCbsInfo.py= --- its facts.
 - =py3/bin/dockerCmnds.cs= / =py3/bin/podmanCmnds.cs= --- cheat-sheet CS (symlinked).
 - =py3/bisos/dockerProc/containerProc_seedInfo.py= --- =Engine=/=Profile=/=CgroupVer= enums, =ContainerParams= dataclass, =paramsFromPlantPath()= pure function.
 - =py3/bisos/dockerProc/containerProc_seed.py= --- atexit registration.

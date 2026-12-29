@@ -1,0 +1,36 @@
+#!/usr/bin/env python
+
+""" #+begin_org
+* Panel::  [[file:./py3/panels/bisos.dockerProc/_nodeBase_/fullUsagePanel-en.org]]
+* Overview and Relevant Pointers
+dockerProc-cbs.pcs
+cbs: Capability Bundle Specification  -- Based on a cba-sysd.cs seed
+sysd: pkgd units (their files come with the packages) --- Docker and Podman as a capability of the platform
+n:  No Data    -- Materialization is purely based on Realm-BPO
+p:  Platform    -- Materialization is based on Platform-BPO (Site-BPO is not used)
+The bundle: dockerProcCbs-sbom.pcs, which runs dockerProc-sbom.pcs (Docker) and podman-sbom.pcs
+(Podman, rootless); the pkgd units containerd, docker.socket and docker; and dockerProc-assemble.cs
+(toolchainCheck; fullVerify after the units). The facts are in bisos.dockerProc dockerProcCbsInfo.
+Qualified on the PlatformModels pure, host.* and guest.*: never in a container.
+Planted as the CBM leaf sys/cbm/platform/virt/sysd/dockerProc (bro_rawBisos).
+#+end_org """
+
+from bisos.capability import cba_sysd_seed
+from bisos.capability import cba_seed
+from bisos.dockerProc import dockerProcCbsInfo
+
+cba_seed.setup(
+    seedType="systemd",  # the pkgd units, by cba_sysd_seed.setup
+    loader=None,
+    sbom="dockerProcCbs-sbom.pcs",
+    assemble="dockerProc-assemble.cs",
+    materialize=None,
+    platformModels=dockerProcCbsInfo.platformModels,
+)
+
+# Order is load-bearing: containerd before docker.
+cba_sysd_seed.setup(
+    sysdUnitsList=[cba_sysd_seed.sysdUnitPkgd(each) for each in dockerProcCbsInfo.pkgdUnits],
+)
+
+cba_sysd_seed.plantWithWhich("cba-sysd.cs")
